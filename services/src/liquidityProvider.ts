@@ -2,6 +2,7 @@ import { ContractId, Party, Text } from '@daml/types';
 import { SwapRequest } from '@daml.js/exchange-0.0.1/lib/Exchange/TokenSwap';
 import { TokenLedger } from '@daml.js/exchange-0.0.1/lib/Currency/TokenLedger';
 import { LedgerService } from './ledger';
+import { extractPartyDisplayName } from './shared/damlClient';
 import { config } from './config';
 import { logger } from './logger';
 
@@ -107,7 +108,7 @@ export class LiquidityProviderService {
 
       // Check if this LP is the intended recipient
       // Extract party display name from full party ID (format: "DisplayName::PartyId")
-      const intendedLPDisplayName = this.extractPartyDisplayName(payload.liquidityProvider);
+      const intendedLPDisplayName = extractPartyDisplayName(payload.liquidityProvider);
       const thisLPDisplayName = config.parties.liquidityProvider;
 
       if (intendedLPDisplayName !== thisLPDisplayName) {
@@ -274,9 +275,5 @@ export class LiquidityProviderService {
     };
   }
 
-  private extractPartyDisplayName(fullPartyId: string): string {
-    // Extract display name from full party ID (format: "DisplayName::PartyId")
-    const parts = fullPartyId.split('::');
-    return parts.length > 1 ? parts[0] : fullPartyId;
-  }
+
 } 

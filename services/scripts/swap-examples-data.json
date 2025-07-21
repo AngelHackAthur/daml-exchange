@@ -1,0 +1,28 @@
+{
+	"usdcToBtc": {
+		"swapper": "Alice",
+		"admin": "Admin",
+		"liquidityProvider": "LiquidityProvider",
+		"inputTokenOwner": "USDCOwner",
+		"inputTokenSymbol": "USDC",
+		"outputTokenOwner": "BTCOwner",
+		"outputTokenSymbol": "BTC",
+		"inputAmount": 1086.08,
+		"expectedOutputAmount": 0.01,
+		"slippageTolerance": 0.05,
+		"registryKey": "Admin"
+	},
+	"btcToUsdc": {
+		"swapper": "Alice",
+		"admin": "Admin",
+		"liquidityProvider": "LiquidityProvider",
+		"inputTokenOwner": "BTCOwner",
+		"inputTokenSymbol": "BTC",
+		"outputTokenOwner": "USDCOwner",
+		"outputTokenSymbol": "USDC",
+		"inputAmount": 0.005,
+		"expectedOutputAmount": 542.945,
+		"slippageTolerance": 0.05,
+		"registryKey": "Admin"
+	}
+}
