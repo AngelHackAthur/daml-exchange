@@ -12,7 +12,6 @@ createSwapWithTokenLocking: Party -> Party -> Party -> (Party, Party, Text) -> (
 createSwapWithTokenLocking swapper admin liquidityProvider inputTokenLedgerKey tokenPairKey inputAmount expectedOutputAmount slippageTolerance registryKey = do
   -- Validate token pair's existence
   tokenPairOpt <- queryContractKey @TokenPair swapper tokenPairKey
-  debug $ "tokenPairOpt: " <> show tokenPairOpt
   let tokenPairCid = (fromSome tokenPairOpt)._1
   let tokenPair = (fromSome tokenPairOpt)._2
 
@@ -34,10 +33,12 @@ createSwapWithTokenLocking swapper admin liquidityProvider inputTokenLedgerKey t
       }
 
   -- Create the swap request
-  submit swapper do 
+  swapRequestCid <- submit swapper do 
     createCmd SwapRequest with
       outputTokenLockCid = None
       ..
+  debug $ "swapRequestCid: " <> show swapRequestCid
+  return swapRequestCid
 
 -- Parameter record for script execution
 data SwapParams = SwapParams
