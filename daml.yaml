@@ -3,6 +3,7 @@ name: exchange
 source: daml
 init-script: Main:setup
 ledger-id: exchange-ledger
+start-navigator: no
 codegen:
   js:
     output-directory: daml.js
