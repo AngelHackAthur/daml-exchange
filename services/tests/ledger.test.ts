@@ -1,9 +1,10 @@
+import { jest, it, describe, beforeEach, expect } from "@jest/globals";
 import { LedgerService } from '../src/ledger';
 import { config } from '../src/config';
 import { SwapRequest } from '@daml.js/exchange-0.0.1/lib/Exchange/TokenSwap';
 
 // Mock the Daml Ledger client
-const mockLedgerClient = {
+const mockLedgerClient: any = {
   query: jest.fn(),
   fetch: jest.fn(),
   exercise: jest.fn(),
@@ -161,13 +162,13 @@ describe('LedgerService', () => {
       const mockResult = ['lp-token-ledger-cid', 'accepted-swap-request-cid'];
       mockLedgerClient.exercise.mockResolvedValue(mockResult);
 
-      const outputTokenLedgerKey = ['BtcOwner::123', 'TestLiquidityProvider::456'] as [string, string];
+      const outputTokenLedgerKey = ['BtcOwner::123', 'TestLiquidityProvider::456', 'BTC'] as [string, string, string];
       const result = await ledgerService.acceptSwapRequest('swap-request-cid' as any, outputTokenLedgerKey);
 
       expect(mockLedgerClient.exercise).toHaveBeenCalledWith(
         SwapRequest.AcceptSwap,
         'swap-request-cid',
-        { outputTokenLedgerKey: { _1: 'BtcOwner::123', _2: 'TestLiquidityProvider::456' } }
+        { outputTokenLedgerKey: { _1: 'BtcOwner::123', _2: 'TestLiquidityProvider::456', _3: 'BTC' } }
       );
       expect(result).toEqual(mockResult);
     });
@@ -175,7 +176,7 @@ describe('LedgerService', () => {
     it('should handle exercise errors', async () => {
       mockLedgerClient.exercise.mockRejectedValue(new Error('Insufficient balance'));
 
-      const outputTokenLedgerKey = ['BtcOwner::123', 'TestLiquidityProvider::456'] as [string, string];
+      const outputTokenLedgerKey = ['BtcOwner::123', 'TestLiquidityProvider::456', 'BTC'] as [string, string, string];
       
       await expect(ledgerService.acceptSwapRequest('swap-request-cid' as any, outputTokenLedgerKey))
         .rejects.toThrow('Insufficient balance');

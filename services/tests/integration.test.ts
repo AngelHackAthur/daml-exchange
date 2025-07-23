@@ -1,3 +1,5 @@
+import { jest, it, describe, beforeEach, afterEach, expect } from "@jest/globals";
+import { extractPartyDisplayName } from "../src/shared/damlClient";
 import { LiquidityProviderService } from "../src/liquidityProvider";
 import { LedgerService } from "../src/ledger";
 import { config } from "../src/config";
@@ -154,6 +156,7 @@ describe("Integration Tests", () => {
 			).toHaveBeenCalledWith("swap-usdt-btc-001", [
 				"BtcOwner::111111111111",
 				"TestLiquidityProvider::abcdef1234567890",
+				"BTC",
 			]);
 		});
 
@@ -225,6 +228,7 @@ describe("Integration Tests", () => {
 			).toHaveBeenCalledWith("swap-btc-usdt-001", [
 				"UsdtOwner::222222222222",
 				"TestLiquidityProvider::abcdef1234567890",
+				"USDT",
 			]);
 		});
 
@@ -393,11 +397,10 @@ describe("Integration Tests", () => {
 
 	describe("Party Matching Logic", () => {
 		it("should extract correct party display name", () => {
-			const service = new LiquidityProviderService();
-			expect(service["extractPartyDisplayName"]("TestLP::123")).toBe(
+			expect(extractPartyDisplayName("TestLP::123")).toBe(
 				"TestLP",
 			);
-			expect(service["extractPartyDisplayName"]("OtherLP::456")).toBe(
+			expect(extractPartyDisplayName("OtherLP::456")).toBe(
 				"OtherLP",
 			);
 		});
@@ -527,6 +530,7 @@ describe("Integration Tests", () => {
 			).toHaveBeenCalledWith("btc-to-usdt", [
 				"UsdtOwner::222",
 				"TestLiquidityProvider::456",
+				"USDT",
 			]);
 		});
 

@@ -121,7 +121,7 @@ Tests the main service logic including:
 
 - ✅ Service start/stop lifecycle
 - ✅ Swap request processing
-- ✅ Party display name extraction
+- ✅ Party display name extraction (using extractPartyDisplayName from shared/damlClient)
 - ✅ Token symbol matching to determine output
 - ✅ Auto-accept vs manual mode
 - ✅ Error handling for invalid tokens
@@ -191,14 +191,15 @@ Tests use realistic party ID formats:
 
 ### Token Pair Keys
 
-Tests use the actual token pair key structure:
+Tests now use the Daml-style object format for token pair keys:
 
 ```typescript
-[
-  'Admin::fedcba0987654321',           // Admin party
-  ['BtcOwner::111111111111', 'BTC'],   // Base token (owner, symbol)
-  ['UsdtOwner::222222222222', 'USDT']  // Quote token (owner, symbol)
-]
+// Daml-style object format
+{
+  _1: 'Admin::fedcba0987654321',           // Admin party
+  _2: { _1: 'BtcOwner::111111111111', _2: 'BTC' },   // Base token (owner, symbol)
+  _3: { _1: 'UsdtOwner::222222222222', _2: 'USDT' }  // Quote token (owner, symbol)
+}
 ```
 
 ### Swap Scenarios
@@ -209,6 +210,32 @@ Tests cover realistic swap scenarios:
 - BTC→USDT: 0.005 BTC → 547.415 USDT
 - Various slippage tolerances (0.01 to 0.05)
 - Mixed liquidity provider scenarios (some for this LP, some for others)
+
+### Output Token Ledger Key
+
+When calling `acceptSwapRequest` and similar functions, always use a 3-element array:
+
+```typescript
+['BtcOwner::111', 'TestLiquidityProvider::456', 'BTC']
+```
+
+## Utilities
+
+### Party Display Name Extraction
+
+Use the shared utility for extracting party display names:
+
+```typescript
+import { extractPartyDisplayName } from '../src/shared/damlClient';
+
+const displayName = extractPartyDisplayName(fullPartyId);
+```
+
+## Typing and Mocking Tips
+
+- All `mockLedgerService` mocks are typed as `any` for compatibility with Jest mocks.
+- Use `as any` for contract IDs and other Daml-specific types in test mocks.
+- If you encounter Jest mock typing issues, prefer using `any` for the mock object to avoid linter errors.
 
 ## Coverage Goals
 
@@ -325,8 +352,9 @@ npm test -- --watch --testPathPattern=ledger
    - Check for proper cleanup in afterEach
 
 4. **Type errors in tests**
-   - Use `as any` for mock contract IDs
+   - Use `as any` for mock contract IDs and mocks
    - Ensure mock interfaces match actual types
+   - If Jest mock typing causes issues, use `any` for the mock object
 
 ### Debug Configuration
 
