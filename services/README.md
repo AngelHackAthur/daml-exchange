@@ -230,7 +230,7 @@ This service is designed to work with the broader token exchange system:
 
 ### Project Structure
 
-```
+```bash
 src/
 ├── config.ts          # Configuration management
 ├── logger.ts          # Winston logging setup

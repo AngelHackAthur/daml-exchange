@@ -4,6 +4,7 @@ import { Party, ContractId, Text } from "@daml/types";
 import { DamlScript, DamlScriptResult } from "../src/shared/damlScript";
 import { config } from "../src/config";
 import { logger } from "../src/logger";
+import { TokenPair } from "@daml.js/exchange-0.0.1/lib/Exchange/TokenPair";
 
 // Define interfaces for the script parameters
 export interface SwapRequestParams {
@@ -30,6 +31,11 @@ export interface SwapRequestScriptCommandParams {
 	expectedOutputAmount: string;
 	slippageTolerance: string;
 	registryKey: Party;
+}
+
+export interface TokenPairQueryResult {
+	tokenPairKey: [string, [Party, string], [Party, string]];
+	found: boolean;
 }
 
 export interface SwapRequestOptions {
@@ -158,6 +164,86 @@ export class SwapRequestCreator extends DamlScript {
 	//   return this.generateScriptCommand(scriptParams);
 	// }
 
+	/**
+	 * Find the TokenPair that contains both tokens by querying all visible TokenPairs
+	 * Much simpler than guessing orderings!
+	 */
+	private async findTokenPairKey(
+		admin: string,
+		inputToken: { owner: string; symbol: string },
+		outputToken: { owner: string; symbol: string }
+	): Promise<[string, [string, string], [string, string]]> {
+		try {
+			if (!this.isConnected()) {
+				throw new Error("Not connected to ledger. Call connect() first.");
+			}
+
+			const { client } = this.getConnection();
+
+			// Query all TokenPairs for this admin
+			const allTokenPairs = await client.query(TokenPair, { admin });
+
+			logger.debug("Searching through visible TokenPairs", {
+				totalPairs: allTokenPairs.length,
+				inputToken,
+				outputToken,
+				admin
+			});
+
+			// Find the TokenPair that contains both our tokens using the key field directly
+			for (const tokenPair of allTokenPairs) {
+				const baseToken = {
+					owner: tokenPair.key._2._1,
+					symbol: tokenPair.key._2._2
+				};
+				const quoteToken = {
+					owner: tokenPair.key._3._1,
+					symbol: tokenPair.key._3._2
+				};
+
+				// Check if this TokenPair contains both our tokens (in either order)
+				const hasInputToken = 
+					(baseToken.owner === inputToken.owner && baseToken.symbol === inputToken.symbol) ||
+					(quoteToken.owner === inputToken.owner && quoteToken.symbol === inputToken.symbol);
+
+				const hasOutputToken = 
+					(baseToken.owner === outputToken.owner && baseToken.symbol === outputToken.symbol) ||
+					(quoteToken.owner === outputToken.owner && quoteToken.symbol === outputToken.symbol);
+
+				if (hasInputToken && hasOutputToken) {
+					const tokenPairKey: [string, [string, string], [string, string]] = [
+						tokenPair.key._1, // admin
+						[baseToken.owner, baseToken.symbol], // base token
+						[quoteToken.owner, quoteToken.symbol] // quote token
+					];
+
+					logger.debug("Found matching TokenPair", {
+						tokenPairKey,
+						baseToken,
+						quoteToken
+					});
+
+					return tokenPairKey;
+				}
+			}
+
+			// No matching TokenPair found
+			throw new Error(
+				`No TokenPair found containing both tokens ${inputToken.symbol} and ${outputToken.symbol}. ` +
+				`Ensure a TokenPair contract exists with admin ${admin} for these tokens.`
+			);
+
+		} catch (error) {
+			logger.error("Error finding TokenPair", {
+				error: error instanceof Error ? error.message : "Unknown error",
+				inputToken,
+				outputToken,
+				admin
+			});
+			throw error;
+		}
+	}
+
 	private async createSwapRequestScriptCommand(
 		params: SwapRequestParams,
 	): Promise<SwapRequestScriptCommandParams> {
@@ -175,23 +261,21 @@ export class SwapRequestCreator extends DamlScript {
 		logger.debug("Resolved parties", resolvedParties);
 
 		// Prepare the script parameters in the format expected by createSwapScript (SwapParams record)
-		// Note: TokenPair key should always be ordered as (admin, (BTCOwner, "BTC"), (USDCOwner, "USDC"))
-		// regardless of swap direction
-		const isBtcInput = params.inputTokenSymbol.toLowerCase() === "btc";
-		const isUsdcInput = params.inputTokenSymbol.toLowerCase() === "usdc";
+		const inputToken = {
+			owner: resolvedParties[params.inputTokenOwner],
+			symbol: params.inputTokenSymbol
+		};
+		const outputToken = {
+			owner: resolvedParties[params.outputTokenOwner],
+			symbol: params.outputTokenSymbol
+		};
 
-		let btcOwner: string, usdcOwner: string;
-		if (isBtcInput) {
-			btcOwner = resolvedParties[params.inputTokenOwner];
-			usdcOwner = resolvedParties[params.outputTokenOwner];
-		} else if (isUsdcInput) {
-			btcOwner = resolvedParties[params.outputTokenOwner];
-			usdcOwner = resolvedParties[params.inputTokenOwner];
-		} else {
-			throw new Error(
-				`Unsupported token pair: ${params.inputTokenSymbol}/${params.outputTokenSymbol}. Only BTC/USDC pairs are supported.`,
-			);
-		}
+		// Find the correct TokenPair key ordering
+		const tokenPairKey = await this.findTokenPairKey(
+			resolvedParties[params.admin],
+			inputToken,
+			outputToken
+		);
 
 		const scriptParams: SwapRequestScriptCommandParams = {
 			swapper: resolvedParties[params.swapper],
@@ -202,11 +286,7 @@ export class SwapRequestCreator extends DamlScript {
 				resolvedParties[params.swapper],
 				params.inputTokenSymbol,
 			],
-			tokenPairKey: [
-				resolvedParties[params.admin],
-				[btcOwner, "BTC"],
-				[usdcOwner, "USDC"],
-			],
+			tokenPairKey,
 			inputAmount: params.inputAmount.toString(),
 			expectedOutputAmount: params.expectedOutputAmount.toString(),
 			slippageTolerance: params.slippageTolerance.toString(),
@@ -399,3 +479,4 @@ if (require.main === module) {
 }
 
 export default SwapRequestCreator;
+ 

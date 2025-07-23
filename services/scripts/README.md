@@ -13,20 +13,22 @@ The scripts provide both programmatic and command-line interfaces for creating s
 The main script that provides a `SwapRequestCreator` class for creating swap requests.
 
 **Features:**
+
 - **Direct Daml Script Execution**: Execute scripts directly from Node.js using child processes
 - **Command Generation**: Generate Daml script commands for manual execution
 - TypeScript interface with full type safety
 - Automatic parameter validation
 - Ledger connection management
 - Development token generation
-- Contract ID parsing from script output
 
 **Usage as a module (Direct Execution):**
+
 ```typescript
 import SwapRequestCreator, { SwapRequestParams } from './createSwapRequest';
+import { Party } from '@daml/types';
 
-const creator = new SwapRequestCreator();
-await creator.connect('Alice');
+const creator = new SwapRequestCreator('Alice' as Party);
+await creator.connect();
 
 const params: SwapRequestParams = {
   swapper: 'Alice',
@@ -43,7 +45,7 @@ const params: SwapRequestParams = {
 
 // Execute directly (default)
 const result = await creator.createSwapRequest(params);
-// Result will contain the actual contract ID from the ledger
+// Result will contain execution status and script output
 
 // Or generate command only
 const commandResult = await creator.createSwapRequest(params, { executeDirectly: false });
@@ -51,6 +53,7 @@ const commandResult = await creator.createSwapRequest(params, { executeDirectly:
 ```
 
 **Usage from command line (Direct Execution):**
+
 ```bash
 # Execute directly on the ledger
 npm run create-swap -- --swapper Alice --admin Admin --liquidity-provider LiquidityProvider --input-token-owner UsdtOwner --input-token-symbol USDT --output-token-owner BtcOwner --output-token-symbol BTC --input-amount 1095.12 --expected-output 0.01 --slippage 0.05
@@ -64,10 +67,12 @@ npm run create-swap -- --generate-only --swapper Alice --admin Admin --liquidity
 Provides pre-configured examples for common swap scenarios.
 
 **Available Examples:**
+
 - `usdtToBtc`: Alice swaps 1095.12 USDT for 0.01 BTC
 - `btcToUsdt`: Bob swaps 0.005 BTC for 547.415 USDT
 
 **Usage:**
+
 ```bash
 # List all examples
 npm run swap:list
@@ -136,6 +141,30 @@ interface SwapRequestParams {
 | `--slippage` | Slippage tolerance | Yes | `0.05` |
 | `--registry-key` | Registry key | No | `Admin` |
 
+## Token Pair Key and Output Ledger Key Conventions
+
+### Token Pair Key Format
+
+All token pair keys are Daml-style objects. Example:
+
+```typescript
+{
+  _1: 'Admin',
+  _2: { _1: 'BtcOwner', _2: 'BTC' },
+  _3: { _1: 'UsdtOwner', _2: 'USDT' }
+}
+```
+
+> **Note:** The old array-style format is no longer used. Always use the object format with `_1`, `_2`, `_3` fields.
+
+### Output Token Ledger Key
+
+When providing an output token ledger key (e.g., for AcceptSwap), always use a 3-element array:
+
+```typescript
+['BtcOwner', 'LiquidityProvider', 'BTC']
+```
+
 ## Examples
 
 ### Example 1: USDT to BTC Swap
@@ -190,13 +219,14 @@ npm run swap:run-all
 
 ### Direct Execution Mode (Default)
 
-When executing directly, the scripts create actual contracts on the ledger and return the contract IDs:
+When executing directly, the scripts execute Daml scripts on the ledger and return execution status:
 
 ```bash
-✅ Example 'usdtToBtc' executed successfully on the ledger
-📄 Contract ID: #123abc:0
+✅ Example 'usdcToBtc' executed successfully on the ledger
 📋 Script Output:
-Swap request created successfully with contract ID: #123abc:0
+Slf4jLogger started
+[DA.Internal.Prelude:557]: "tokenPairOpt: None"
+Running CoordinatedShutdown with reason [ActorSystemTerminateReason]
 ```
 
 ### Command Generation Mode
@@ -204,10 +234,10 @@ Swap request created successfully with contract ID: #123abc:0
 When using `--generate-only`, the scripts output Daml commands for manual execution:
 
 ```bash
-✅ Example 'usdtToBtc' command generated successfully
+✅ Example 'usdcToBtc' command generated successfully
 📄 Run the following command to create the swap request:
 
-daml script --input-file=<(echo '{"swapper":"Alice","admin":"Admin",...}') --dar=.daml/dist/exchange-0.0.1.dar --script-name=Scripts.SwapUtils:createSwapWithTokenLocking --ledger-host=localhost --ledger-port=6865
+daml script --dar=../.daml/dist/exchange-0.0.1.dar --script-name=Scripts.SwapUtils:createSwapScript --input-file=<(echo '{"swapper":"Alice","admin":"Admin",...}') --ledger-host=localhost --ledger-port=6865
 ```
 
 ## Configuration
@@ -262,4 +292,4 @@ Enable debug logging by setting the log level:
 
 ```bash
 LOG_LEVEL=debug npm run swap:usdt-btc
-``` 
+```
